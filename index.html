@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="博音（Brian Tseng）YouTube 長影片數據儀表板：100 支已核對影片的觀看、趨勢、排行與相關性分析，可離線使用。">
+<meta name="theme-color" content="#141210">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="博音儀表板">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>博音影片數據儀表板</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f2ee; --panel:#fffdf9; --ink:#1c1917; --muted:#6f6a63; --line:#e3ded4;
+  --red:#d92d20; --red-soft:#fdecea; --chip:#efece5; --chip-on:#1c1917; --chip-on-ink:#fff;
+  --bar:#d92d20; --grid:#e7e2d8;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#141210;--panel:#1e1b18;--ink:#f2ede6;--muted:#a39a8f;--line:#332e29;
+  --red:#ff5a4d;--red-soft:#3a201d;--chip:#2a2622;--chip-on:#f2ede6;--chip-on-ink:#141210;
+  --bar:#ff5a4d;--grid:#332e29;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Noto Sans TC",system-ui,sans-serif;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,select,input{min-height:40px;font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 56px}
+.mono{font-family:"IBM Plex Mono",monospace}
+header.top{border-bottom:3px solid var(--ink);padding-bottom:14px;margin-bottom:16px}
+h1{font-size:clamp(24px,4.5vw,38px);font-weight:900;margin:0 0 6px;letter-spacing:.01em}
+h1 .dot{color:var(--red)}
+.sub{color:var(--muted);font-size:13.5px;line-height:1.65;margin:0}
+.sub b{color:var(--ink)}
+/* filters */
+.filters{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.frow{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;color:var(--muted);font-weight:700}
+.field input,.field select{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 10px;font-size:14px}
+.field input[type=search]{min-width:200px}
+.field input[type=range]{padding:0;accent-color:var(--red);width:170px}
+.rangeval{font-size:12px;color:var(--muted)}
+.cats{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:0 14px;
+  font-size:13px;font-weight:500;cursor:pointer;min-height:38px}
+.chip.on{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+.chip .n{opacity:.6;font-size:11.5px;margin-left:4px}
+.fmeta{margin-top:10px;font-size:13px;color:var(--muted)}
+.fmeta b{color:var(--red)}
+.reset{background:none;border:none;color:var(--red);font-weight:700;cursor:pointer;padding:0 6px;text-decoration:underline}
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
+.kpi .lab{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:4px}
+.kpi .val{font-family:"IBM Plex Mono",monospace;font-size:clamp(17px,2.4vw,24px);font-weight:600;line-height:1.15;word-break:break-all}
+.kpi .hint{font-size:11.5px;color:var(--muted);margin-top:3px}
+@media(max-width:820px){.kpis{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:460px){.kpis{grid-template-columns:repeat(2,1fr)}}
+/* tabs */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:0 18px;
+  font-weight:700;font-size:14.5px;cursor:pointer;min-height:42px}
+.tab.on{background:var(--red);border-color:var(--red);color:#fff}
+section.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:18px;font-weight:900;margin:0 0 4px}
+h2:not(:first-child){margin-top:26px}
+.note{color:var(--muted);font-size:13px;line-height:1.65;margin:4px 0 12px}
+.note b{color:var(--ink)}
+svg.chart{width:100%;height:auto;display:block}
+svg.chart text{fill:var(--muted);font-size:11px;font-family:"IBM Plex Mono",monospace}
+svg.chart .gl{stroke:var(--grid);stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);margin:8px 0 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th{color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td.num,th.num{font-family:"IBM Plex Mono",monospace;white-space:nowrap}
+td a{color:var(--ink);text-decoration:none;font-weight:500}
+td a:hover{color:var(--red);text-decoration:underline}
+.tblwrap{overflow:hidden}
+.callout{background:var(--red-soft);border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.7;margin-top:12px}
+/* top bars */
+.rank{display:flex;flex-direction:column;gap:11px;margin-top:10px}
+.rrow{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:start}
+.rno{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:17px;color:var(--muted);text-align:right;padding-top:1px}
+.rrow:first-child .rno{color:var(--red)}
+.rtitle{font-size:14px;font-weight:500;line-height:1.45}
+.rtitle a{color:var(--ink);text-decoration:none}
+.rtitle a:hover{color:var(--red)}
+.rmeta{font-size:12px;color:var(--muted);margin:2px 0 5px;font-family:"IBM Plex Mono",monospace}
+.rtrack{background:var(--chip);border-radius:5px;height:12px;overflow:hidden}
+.rfill{background:var(--bar);height:100%;border-radius:5px;min-width:3px}
+.heat td{text-align:center;font-family:"IBM Plex Mono",monospace;border:1px solid var(--line);border-radius:0}
+.heat th{text-align:center}
+.heat th:first-child,.heat td:first-child{text-align:left;font-family:inherit}
+.btn{background:var(--ink);color:var(--bg);border:none;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer}
+.sortsel{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 10px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.insight{border-top:3px solid var(--ink);padding-top:14px;margin-top:6px;font-size:14.5px;line-height:1.85}
+.insight b{color:var(--red)}
+.empty{padding:44px 16px;text-align:center;color:var(--muted)}
+footer{color:var(--muted);font-size:12.5px;line-height:1.7;margin-top:18px}
+footer a{color:var(--red)}
+.hide-m{display:table-cell}
+@media(max-width:700px){
+  .hide-m{display:none}
+  th,td{padding:8px 6px;font-size:12.5px}
+  .field input[type=search]{min-width:150px}
+  section.panel{padding:14px 12px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <h1>博音影片數據<span class="dot">.</span></h1>
+  <p class="sub">曾博恩 <b>@brianptseng</b> 公開長影片（不含 Shorts／直播）・已逐支核對 <b id="totalN"></b> 支・<span id="rangeTxt"></span>・資料擷取 2026-12-10（Asia/Taipei）。<br>
+  留言數因 YouTube 留言區多數未載入則數，99% 缺失，分析時請留意；其餘欄位完整。</p>
+</header>
+
+<div class="filters">
+  <div class="frow">
+    <div class="field"><label for="kw">標題關鍵字</label><input type="search" id="kw" placeholder="例如：理財、醫師、EQ"></div>
+    <div class="field"><label for="dfrom">發布日期（起）</label><input type="date" id="dfrom"></div>
+    <div class="field"><label for="dto">發布日期（訖）</label><input type="date" id="dto"></div>
+    <div class="field"><label for="vmin">最低觀看 <span class="rangeval mono" id="vminVal"></span></label><input type="range" id="vmin" min="0" step="50000" value="0"></div>
+    <div class="field"><label for="durmin">片長至少（分）</label><input type="number" id="durmin" min="0" style="width:92px"></div>
+    <div class="field"><label for="durmax">片長至多（分）</label><input type="number" id="durmax" min="0" style="width:92px"></div>
+    <div class="field"><label for="topn">排行榜筆數</label>
+      <select id="topn"><option>5</option><option selected>10</option><option>15</option><option>20</option><option>30</option></select></div>
+  </div>
+  <div class="cats" id="cats"></div>
+  <div class="fmeta">目前篩選後：<b id="fcount"></b> 支影片<button class="reset" id="reset">清除全部篩選</button></div>
+</div>
+
+<div class="kpis" id="kpis"></div>
+
+<nav class="tabs" id="tabs">
+  <button class="tab on" data-tab="eda">EDA 總覽</button>
+  <button class="tab" data-tab="trend">趨勢分析</button>
+  <button class="tab" data-tab="rank">排行榜與分類</button>
+  <button class="tab" data-tab="corr">相關性</button>
+  <button class="tab" data-tab="data">資料表</button>
+</nav>
+
+<main id="main"></main>
+<div class="insight" id="insight"></div>
+<footer>分類以標題關鍵字規則切分（醫療健康、心理成長、理財投資、犯罪法律、親子教育、職涯工作、科學社會、綜合與其他），屬探索性分組，非官方分類。頻道清單共 160 支長影片，本頁為已逐支核對的 100 支快照；點標題可開啟 YouTube 原影片。</footer>
+</div>
+
+<script>
+var RAW = [{"video_id": "_EScMqtNE6s", "title": "EP254｜當孩子的第一口毒是爸爸給的，誰來教他守規矩？ ft. 戴伸峰教授、黃瑽寧醫師", "publish_date": "2026-12-07", "duration_sec": 4095, "views": 687259, "likes": 9077, "comments": null, "url": "https://www.youtube.com/watch?v=_EScMqtNE6s"}, {"video_id": "Qhbya7Gxv_Q", "title": "EP253｜股市裡，每個人都覺得自己是對的 ft. Vincent", "publish_date": "2026-11-30", "duration_sec": 3358, "views": 565005, "likes": 3286, "comments": null, "url": "https://www.youtube.com/watch?v=Qhbya7Gxv_Q"}, {"video_id": "9vNUWuHG6Hs", "title": "EP252｜選擇媒體只是在選自己想聽的話 ft. 許文宜教授", "publish_date": "2026-11-23", "duration_sec": 3199, "views": 245956, "likes": 2640, "comments": null, "url": "https://www.youtube.com/watch?v=9vNUWuHG6Hs"}, {"video_id": "FhPhMErV1To", "title": "EP251｜沒感覺掉髮，也可能正在慢慢禿頭 ft.簡銘成 醫師", "publish_date": "2026-11-16", "duration_sec": 2739, "views": 327145, "likes": 1310, "comments": null, "url": "https://www.youtube.com/watch?v=FhPhMErV1To"}, {"video_id": "FM0qHwKhCqM", "title": "EP250｜少了你也會發生，就代表你沒有責任嗎？ ft. 王一奇教授、王鵬翔研究員", "publish_date": "2026-11-09", "duration_sec": 3489, "views": 411735, "likes": 3585, "comments": null, "url": "https://www.youtube.com/watch?v=FM0qHwKhCqM"}, {"video_id": "zqSJp0O4Lv8", "title": "EP249｜內耗跟癌症有關，是科學還是玄學？ ft. 蔡松彥院長", "publish_date": "2026-11-02", "duration_sec": 2492, "views": 427100, "likes": 3166, "comments": null, "url": "https://www.youtube.com/watch?v=zqSJp0O4Lv8"}, {"video_id": "80j9XHF2GNA", "title": "EP248 | 需要被補助的，是年紀大的人還是沒錢的人？ ft. 中華民國醫師公會全國聯合會理事長 陳相國醫師", "publish_date": "2026-10-26", "duration_sec": 2072, "views": 238470, "likes": 2278, "comments": null, "url": "https://www.youtube.com/watch?v=80j9XHF2GNA"}, {"video_id": "4qDa_6zQ1Fc", "title": "EP247｜學會這個思考架構，就再也沒有事情難得倒你 ft. 密涅瓦大學決策與應用分析碩士 李佳達", "publish_date": "2026-10-19", "duration_sec": 3648, "views": 639685, "likes": 5645, "comments": null, "url": "https://www.youtube.com/watch?v=4qDa_6zQ1Fc"}, {"video_id": "meHYISsPnfA", "title": "EP246｜對止痛藥的恐懼，正讓你白白受苦 ft. 王署君醫師", "publish_date": "2026-10-12", "duration_sec": 2972, "views": 1079303, "likes": 6566, "comments": null, "url": "https://www.youtube.com/watch?v=meHYISsPnfA"}, {"video_id": "TDtJ7oQqZhk", "title": "EP245｜大崩盤要怎麼守住獲利？ ft. 財女珍妮", "publish_date": "2026-10-05", "duration_sec": 3573, "views": 1137200, "likes": 6315, "comments": null, "url": "https://www.youtube.com/watch?v=TDtJ7oQqZhk"}, {"video_id": "tTIfAOZ-LeA", "title": "EP244 | 為什麼你寧願委屈自己，也不敢拒絕別人？ft. 阿滴 @rayduenglish", "publish_date": "2026-09-28", "duration_sec": 3295, "views": 2332471, "likes": 24442, "comments": null, "url": "https://www.youtube.com/watch?v=tTIfAOZ-LeA"}, {"video_id": "0Uy4p5SK304", "title": "EP243 | 兒童虐待比你想像的嚴重多了 ft. 呂立醫師", "publish_date": "2026-09-21", "duration_sec": 4309, "views": 537662, "likes": 4192, "comments": null, "url": "https://www.youtube.com/watch?v=0Uy4p5SK304"}, {"video_id": "l8v5xpq6fSI", "title": "EP242 | 怎麼讓房仲親口說出你要的數字 ft. 陳侯勳 談判大叔", "publish_date": "2026-09-14", "duration_sec": 3726, "views": 484040, "likes": 2446, "comments": null, "url": "https://www.youtube.com/watch?v=l8v5xpq6fSI"}, {"video_id": "wOXgaj65oDs", "title": "EP241 | 網路公審正在讓我們變得更不道德 ft. 王榮麟教授", "publish_date": "2026-09-07", "duration_sec": 3191, "views": 939838, "likes": 8187, "comments": null, "url": "https://www.youtube.com/watch?v=wOXgaj65oDs"}, {"video_id": "kNQ0ZxDFeZc", "title": "EP240 | 聽到這些詞，就知道是智商稅 ft. 徐榜奎博士", "publish_date": "2026-08-31", "duration_sec": 2199, "views": 212893, "likes": 1041, "comments": null, "url": "https://www.youtube.com/watch?v=kNQ0ZxDFeZc"}, {"video_id": "eu_z6-oURyg", "title": "EP239 | 很多父母陪孩子就診，才發現自己也有 ADHD ft. 高淑芬醫師", "publish_date": "2026-08-24", "duration_sec": 3551, "views": 1710312, "likes": 11045, "comments": null, "url": "https://www.youtube.com/watch?v=eu_z6-oURyg"}, {"video_id": "CbNTy8pmIHI", "title": "EP238 | 親子溝通的關鍵，不是溝通 ft. 郭葉珍教授", "publish_date": "2026-08-17", "duration_sec": 3314, "views": 740226, "likes": 10848, "comments": null, "url": "https://www.youtube.com/watch?v=CbNTy8pmIHI"}, {"video_id": "UbXCpVg_VQU", "title": "EP237 | 理財策略不應該是用年齡區分 ft. 十方", "publish_date": "2026-08-10", "duration_sec": 3543, "views": 623702, "likes": 11437, "comments": null, "url": "https://www.youtube.com/watch?v=UbXCpVg_VQU"}, {"video_id": "FpCUppHJTfU", "title": "EP236 | 為什麼別人用 AI, 產量可以是你的 100 倍？ft. 瓦基", "publish_date": "2026-08-03", "duration_sec": 3135, "views": 163843, "likes": 2589, "comments": null, "url": "https://www.youtube.com/watch?v=FpCUppHJTfU"}, {"video_id": "AWY_5SS_YkU", "title": "EP235 | 為什麼我們感受不到自己壓力很大 ft. 袁瑋醫師", "publish_date": "2026-07-27", "duration_sec": 2192, "views": 472811, "likes": 6382, "comments": null, "url": "https://www.youtube.com/watch?v=AWY_5SS_YkU"}, {"video_id": "UEFq4X5HV54", "title": "EP234 | 台灣最驕傲的健保，正在消耗最需要的醫療 ft. 田知學醫師", "publish_date": "2026-07-20", "duration_sec": 3809, "views": 448806, "likes": 8989, "comments": null, "url": "https://www.youtube.com/watch?v=UEFq4X5HV54"}, {"video_id": "UqXsE7LiENk", "title": "EP233 | 不知道自己的價值，就會活在這些困境裡 ft. 海蒂老師", "publish_date": "2026-07-13", "duration_sec": 3145, "views": 773204, "likes": 12391, "comments": null, "url": "https://www.youtube.com/watch?v=UqXsE7LiENk"}, {"video_id": "wVTNJVRHTq0", "title": "EP232 | 經前症候群不是忍一忍就好了 ft. 陳保仁醫師", "publish_date": "2026-07-06", "duration_sec": 3129, "views": 547271, "likes": 10676, "comments": null, "url": "https://www.youtube.com/watch?v=wVTNJVRHTq0"}, {"video_id": "g_9A4_kY-1A", "title": "EP231 | 你每天都在接觸的東西，正在傷害你 ft. 張家銘醫師", "publish_date": "2026-06-29", "duration_sec": 1942, "views": 184231, "likes": 2658, "comments": null, "url": "https://www.youtube.com/watch?v=g_9A4_kY-1A"}, {"video_id": "KJ6YRGHljjY", "title": "EP230 | 不相信催眠？科學證據在這裡 ft. 張惠娟教授", "publish_date": "2026-06-22", "duration_sec": 3500, "views": 149434, "likes": 1918, "comments": null, "url": "https://www.youtube.com/watch?v=KJ6YRGHljjY"}, {"video_id": "wf6C5zSHPoE", "title": "EP229 | 我們該拿性犯罪者怎麼辦？ ft. 戴伸峰教授", "publish_date": "2026-06-15", "duration_sec": 4485, "views": 1350115, "likes": 24266, "comments": null, "url": "https://www.youtube.com/watch?v=wf6C5zSHPoE"}, {"video_id": "pXfKdEoB74Q", "title": "EP228 | 家事法律師：留太多遺產，對下一代不見得是好事 ft. 賴芳玉律師", "publish_date": "2026-06-08", "duration_sec": 3283, "views": 648890, "likes": 10379, "comments": null, "url": "https://www.youtube.com/watch?v=pXfKdEoB74Q"}, {"video_id": "ECQ4ucQAa1Q", "title": "EP227 | 女性和長者比健身族群更需要肌酸 ft. 林勁瑋教練", "publish_date": "2026-06-01", "duration_sec": 2310, "views": 253585, "likes": 3044, "comments": null, "url": "https://www.youtube.com/watch?v=ECQ4ucQAa1Q"}, {"video_id": "PMRD0crLkuE", "title": "EP226 | 你的錢已經被你爸媽花完了 ft. 摩王 王鴻嬪 @TheSecond-LevelRoom", "publish_date": "2026-05-25", "duration_sec": 3105, "views": 969996, "likes": 15874, "comments": null, "url": "https://www.youtube.com/watch?v=PMRD0crLkuE"}, {"video_id": "jr-whLYNhIw", "title": "EP225 | 多巴胺戒斷：奪回被短影音綁架的快樂 ft. 未來健康研究院 院長 方識欽醫師 @xhealthlab", "publish_date": "2026-05-18", "duration_sec": 2326, "views": 590340, "likes": 8725, "comments": null, "url": "https://www.youtube.com/watch?v=jr-whLYNhIw"}, {"video_id": "qsW4PnfQJ80", "title": "EP224 | 未來你買的可能不是股票，而是區塊鏈上的股票 ft. 腦哥", "publish_date": "2026-05-11", "duration_sec": 2814, "views": 225618, "likes": 2660, "comments": null, "url": "https://www.youtube.com/watch?v=qsW4PnfQJ80"}, {"video_id": "aK-SCDPrAqw", "title": "EP223 | 沒有安全的工作了，OpenClaw正在改寫各行各業 ft. 李宏毅 教授", "publish_date": "2026-05-04", "duration_sec": 3207, "views": 305930, "likes": 6544, "comments": null, "url": "https://www.youtube.com/watch?v=aK-SCDPrAqw"}, {"video_id": "Yc9cmM7e2wo", "title": "EP222 | 「我有問題嗎？」答案可能不在你身上 ft. 留佩萱博士", "publish_date": "2026-04-27", "duration_sec": 2683, "views": 511085, "likes": 6914, "comments": null, "url": "https://www.youtube.com/watch?v=Yc9cmM7e2wo"}, {"video_id": "v5D5JV12MvQ", "title": "EP221 | 不能邊吃飯邊看電視！你還不知道為什麼自己消化不好啊？ft. 吳文傑 醫師", "publish_date": "2026-04-20", "duration_sec": 3027, "views": 868193, "likes": 13210, "comments": null, "url": "https://www.youtube.com/watch?v=v5D5JV12MvQ"}, {"video_id": "crkZVtPwdT4", "title": "EP220 | 過往以為的減肥指標，會影響你的壽命 ft. 安盛生科 陳彥宇博士", "publish_date": "2026-04-13", "duration_sec": 1806, "views": 160924, "likes": 1846, "comments": null, "url": "https://www.youtube.com/watch?v=crkZVtPwdT4"}, {"video_id": "TcVR-Cvcpgo", "title": "EP219 | 資安專家：美國其實建議不要換密碼 ft. 翁浩正", "publish_date": "2026-04-06", "duration_sec": 2417, "views": 582562, "likes": 6570, "comments": 629, "url": "https://www.youtube.com/watch?v=TcVR-Cvcpgo"}, {"video_id": "G6LOEystRb4", "title": "EP218 | 財富自由，其實不是終點 ft. 吳淡如", "publish_date": "2026-03-30", "duration_sec": 2990, "views": 710482, "likes": 10768, "comments": null, "url": "https://www.youtube.com/watch?v=G6LOEystRb4"}, {"video_id": "HN_GclXQReU", "title": "EP217 | 猛健樂真正的問題，其實不在減肥 ft. 黃煜晏醫師", "publish_date": "2026-03-23", "duration_sec": 3240, "views": 798225, "likes": 11276, "comments": null, "url": "https://www.youtube.com/watch?v=HN_GclXQReU"}, {"video_id": "Voezvjo1xWw", "title": "EP216 | 每個月只存3000，要怎麼翻身？ft. Will 黃士豪", "publish_date": "2026-03-16", "duration_sec": 3519, "views": 3511759, "likes": 27390, "comments": null, "url": "https://www.youtube.com/watch?v=Voezvjo1xWw"}, {"video_id": "DIVzgkh2Ios", "title": "EP215 | 有些人沒有喝咖啡的天份 ft. 劉博仁醫師", "publish_date": "2026-03-09", "duration_sec": 2438, "views": 1380676, "likes": 17037, "comments": null, "url": "https://www.youtube.com/watch?v=DIVzgkh2Ios"}, {"video_id": "g-KGUnEKbp4", "title": "【#博音】EP214 | 眼科醫師：你根本就不在乎自己的眼睛！ ft. 遠見眼科張聰麒院長", "publish_date": "2026-03-02", "duration_sec": 2832, "views": 768764, "likes": 10492, "comments": null, "url": "https://www.youtube.com/watch?v=g-KGUnEKbp4"}, {"video_id": "08PJpolChCM", "title": "【#博音】EP213 | 為什麼我要優化自己的EQ來讓別人爽？ft. 黃瑽寧醫師", "publish_date": "2026-02-23", "duration_sec": 3232, "views": 1945582, "likes": 41398, "comments": null, "url": "https://www.youtube.com/watch?v=08PJpolChCM"}, {"video_id": "Jevod-gapSk", "title": "【#博音】EP212 | 耳鼻喉科醫師：你可能一直搞錯自己鼻塞的原因了！ft. 林岱樓醫師", "publish_date": "2026-02-09", "duration_sec": 2809, "views": 699822, "likes": 7568, "comments": null, "url": "https://www.youtube.com/watch?v=Jevod-gapSk"}, {"video_id": "6lZI7HVUA1s", "title": "【#博音】EP211 | 真的可以長生不老？但你要拿時間來做什麼 ft. 許翺麟教授", "publish_date": "2026-02-02", "duration_sec": 2991, "views": 246893, "likes": 2747, "comments": null, "url": "https://www.youtube.com/watch?v=6lZI7HVUA1s"}, {"video_id": "D6JOJpvNCH4", "title": "【#博音】EP210 | 書讀不好不是因為不夠努力，而是漏了這四件事 ft. 精神科醫師 馬大元", "publish_date": "2026-01-26", "duration_sec": 3501, "views": 980946, "likes": 20287, "comments": null, "url": "https://www.youtube.com/watch?v=D6JOJpvNCH4"}, {"video_id": "gEfiqAFFNTw", "title": "【#博音】EP209 | 小丑犯了錯只會感到好奇，絕對不會失敗 ft. 鳳小岳", "publish_date": "2026-01-19", "duration_sec": 2261, "views": 340844, "likes": 4776, "comments": null, "url": "https://www.youtube.com/watch?v=gEfiqAFFNTw"}, {"video_id": "2iXXGk6ZynQ", "title": "【#博音】EP208 | 台哥大總經理：大多數的創作者沒有意識到自己是服務業 ft. 林之晨", "publish_date": "2026-01-12", "duration_sec": 3155, "views": 182076, "likes": 2899, "comments": null, "url": "https://www.youtube.com/watch?v=2iXXGk6ZynQ"}, {"video_id": "AKUIedo-Iyk", "title": "【#博音】EP207 | 為什麼你語言學不好，他卻能成為中文怪物 ft. 陳安陽", "publish_date": "2026-01-05", "duration_sec": 2570, "views": 845156, "likes": 14768, "comments": null, "url": "https://www.youtube.com/watch?v=AKUIedo-Iyk"}, {"video_id": "NdENe_euGVU", "title": "【#博音】EP206 | 有人天生就不會失智，但不是你想的那樣 ft. 曾文毅", "publish_date": "2025-12-29", "duration_sec": 3202, "views": 748407, "likes": 16758, "comments": null, "url": "https://www.youtube.com/watch?v=NdENe_euGVU"}, {"video_id": "B-Qr8oFtujY", "title": "【#博音】EP205 | 該變成大家喜歡的樣子，還是等懂你的人？ ft. 李河泉", "publish_date": "2025-12-22", "duration_sec": 2414, "views": 410116, "likes": 6987, "comments": null, "url": "https://www.youtube.com/watch?v=B-Qr8oFtujY"}, {"video_id": "41qaElPzyGY", "title": "【#博音】EP204 | 符合這些條件，就可以裸辭 ft. Bryan 大人學", "publish_date": "2025-12-15", "duration_sec": 3150, "views": 831668, "likes": 15129, "comments": null, "url": "https://www.youtube.com/watch?v=41qaElPzyGY"}, {"video_id": "sJ1RAXWi4bU", "title": "【#博音】EP203 | 犯罪心理學教授：吸毒者的樣貌，就是一個正常人的樣子 ft. 戴伸峰教授", "publish_date": "2025-12-08", "duration_sec": 4099, "views": 2079363, "likes": 27863, "comments": null, "url": "https://www.youtube.com/watch?v=sJ1RAXWi4bU"}, {"video_id": "WtOFWX1n-TE", "title": "【#博音】EP202 | 諮商心理師：人突然開朗也可能是自殺前訊號 ft. 蘇予昕", "publish_date": "2025-12-01", "duration_sec": 4551, "views": 1004774, "likes": 30786, "comments": null, "url": "https://www.youtube.com/watch?v=WtOFWX1n-TE"}, {"video_id": "PiNel3FFwDM", "title": "【#博音】EP201 | 男性尺寸到底藏了多少謊言？ft. 尼斯診所 王祚軒 院長", "publish_date": "2025-11-17", "duration_sec": 2681, "views": 431610, "likes": 4818, "comments": null, "url": "https://www.youtube.com/watch?v=PiNel3FFwDM"}, {"video_id": "ASTLX96VM2k", "title": "【#博音】EP200 | 不敢接刀代表你沒看清投資的本質 ft. 闕又上", "publish_date": "2025-11-10", "duration_sec": 3076, "views": 1961558, "likes": 31206, "comments": null, "url": "https://www.youtube.com/watch?v=ASTLX96VM2k"}, {"video_id": "u3kFwgqkpCI", "title": "【#博音】EP199 | 為什麼你講話無法直擊人心？ ft. 熊仔 @poeproduction", "publish_date": "2025-11-03", "duration_sec": 3433, "views": 354057, "likes": 4173, "comments": null, "url": "https://www.youtube.com/watch?v=u3kFwgqkpCI"}, {"video_id": "q76EPumMhH8", "title": "【#博音】EP198 | 台灣需要薩提爾：你為什麼這麼憤怒？ ft. 李崇建", "publish_date": "2025-10-27", "duration_sec": 3375, "views": 450979, "likes": 8015, "comments": null, "url": "https://www.youtube.com/watch?v=q76EPumMhH8"}, {"video_id": "BMQO8KqN5Fk", "title": "【#博音】EP197 | 減重名醫：每一種飲食方法都會失敗 ft. 初日診所院長 宋晏仁醫師", "publish_date": "2025-10-20", "duration_sec": 4810, "views": 1604824, "likes": 22098, "comments": null, "url": "https://www.youtube.com/watch?v=BMQO8KqN5Fk"}, {"video_id": "9e85bez1fRg", "title": "【#博音】EP196 | 自我成長的騙局：買一堆課只是在騙自己 ft. 大人學 Joe", "publish_date": "2025-10-13", "duration_sec": 2449, "views": 729853, "likes": 13633, "comments": null, "url": "https://www.youtube.com/watch?v=9e85bez1fRg"}, {"video_id": "6bkgYdgiGQA", "title": "【#博音】EP195｜聯合國難民學校的黑暗面 ft. Zizy老師", "publish_date": "2025-10-06", "duration_sec": 2915, "views": 322814, "likes": 7049, "comments": null, "url": "https://www.youtube.com/watch?v=6bkgYdgiGQA"}, {"video_id": "OXR-4z40sSU", "title": "【#博音】EP194 | 戳一戳18歲就做社會實驗的腦袋 ft. 蘇裔非 @ifeisu0402", "publish_date": "2025-09-29", "duration_sec": 3034, "views": 183212, "likes": 4303, "comments": null, "url": "https://www.youtube.com/watch?v=OXR-4z40sSU"}, {"video_id": "lUNoOxTZJi4", "title": "【#博音】EP193 | 睡眠剝奪：可能更快樂，也可能會死 ft. 蔡宇哲 博士", "publish_date": "2025-09-22", "duration_sec": 5109, "views": 1612715, "likes": 17894, "comments": null, "url": "https://www.youtube.com/watch?v=lUNoOxTZJi4"}, {"video_id": "ujp12o75cCw", "title": "【#博音】EP192 | 遊戲化：讓任何人都對你想要的事投入 ft.周郁凱 全球百大企業遊戲化策略師", "publish_date": "2025-09-15", "duration_sec": 3613, "views": 127004, "likes": 2150, "comments": null, "url": "https://www.youtube.com/watch?v=ujp12o75cCw"}, {"video_id": "5NayFFHy7F8", "title": "【#博音】EP191 | 運動科學博士：重訓卡關是因為你忽略了這件事情 ft. 何立安博士", "publish_date": "2025-09-08", "duration_sec": 3674, "views": 648681, "likes": 12697, "comments": null, "url": "https://www.youtube.com/watch?v=5NayFFHy7F8"}, {"video_id": "eumI8RoXJDs", "title": "【#博音】EP190 | 工作沒效率又沒動力怎麼辦 ft. 薑餅資 @gingerbread0529", "publish_date": "2025-09-01", "duration_sec": 2736, "views": 545030, "likes": 9144, "comments": null, "url": "https://www.youtube.com/watch?v=eumI8RoXJDs"}, {"video_id": "oeDjcJmtJY4", "title": "【#博音】EP189｜怎麼當不管人的好老闆 ft. 美衣潔執行長 鄭閔馨", "publish_date": "2025-08-25", "duration_sec": 4156, "views": 83328, "likes": 1187, "comments": null, "url": "https://www.youtube.com/watch?v=oeDjcJmtJY4"}, {"video_id": "b9YzQP4fzsM", "title": "【#博音】EP188 | 兒童職能治療師：未來孩子需要這三種能力 ft. 黃暐恬", "publish_date": "2025-08-18", "duration_sec": 3567, "views": 1195142, "likes": 18492, "comments": null, "url": "https://www.youtube.com/watch?v=b9YzQP4fzsM"}, {"video_id": "5NDEoBgf-b0", "title": "【#博音】EP187 | 台灣有32種特有種鳥類，這座山可以找到31種 ft. 台北野鳥學會副秘書長 蔣功國", "publish_date": "2025-08-11", "duration_sec": 2387, "views": 91195, "likes": 2037, "comments": null, "url": "https://www.youtube.com/watch?v=5NDEoBgf-b0"}, {"video_id": "_pxkyoN3GQM", "title": "【#博音】EP186 | 誰要聊歡樂三國志啊！我只想聊怎麼成為自己喜歡的人 ft. 侯文詠", "publish_date": "2025-08-04", "duration_sec": 3070, "views": 423318, "likes": 8683, "comments": null, "url": "https://www.youtube.com/watch?v=_pxkyoN3GQM"}, {"video_id": "kVGFrh_4Mr0", "title": "【#博音】EP185 | 魔鬼代言人：社會規定就是不需要遵守啊 ft. 黃明志 @namewee", "publish_date": "2025-07-28", "duration_sec": 2495, "views": 365131, "likes": 7452, "comments": null, "url": "https://www.youtube.com/watch?v=kVGFrh_4Mr0"}, {"video_id": "fQvdhNVsQF4", "title": "【#博音】EP184 | 微生物免疫學家：很多精神疾病、睡眠和自體免疫疾病都與腸道菌群有關 ft. 林文鑫博士", "publish_date": "2025-07-21", "duration_sec": 2841, "views": 400906, "likes": 6768, "comments": null, "url": "https://www.youtube.com/watch?v=fQvdhNVsQF4"}, {"video_id": "V6tSKTevRB8", "title": "【#博音】EP183 | 台灣不太會有超大型地震？ft. Jimmy, The Taiwan Rock Guy @Taiwanrockguy", "publish_date": "2025-07-14", "duration_sec": 2405, "views": 364951, "likes": 9568, "comments": null, "url": "https://www.youtube.com/watch?v=V6tSKTevRB8"}, {"video_id": "9vfgUI7VBqU", "title": "【#博音】EP182 | 犯罪心理學教授：某些基因可能讓你更趨向犯罪 ft. 戴伸峰教授", "publish_date": "2025-07-07", "duration_sec": 3689, "views": 1696661, "likes": 32429, "comments": null, "url": "https://www.youtube.com/watch?v=9vfgUI7VBqU"}, {"video_id": "GGozhPfGPPs", "title": "【#博音】EP181 | 台灣租屋最怪的規則 ft. 租寓創辦人 Robyn", "publish_date": "2025-06-30", "duration_sec": 2371, "views": 396820, "likes": 5179, "comments": null, "url": "https://www.youtube.com/watch?v=GGozhPfGPPs"}, {"video_id": "XH4GuM1CSEU", "title": "【#博音】EP180 | 薔薔：要膽子大才能活出自己想要的生活 ft. 薔薔 @maze0517", "publish_date": "2025-06-23", "duration_sec": 1838, "views": 546623, "likes": 8174, "comments": null, "url": "https://www.youtube.com/watch?v=XH4GuM1CSEU"}, {"video_id": "7tnKnqseVCE", "title": "【#博音】EP179 | 台灣為什麼要發展自己的火箭？ ft. 國家太空中心主任 吳宗信教授", "publish_date": "2025-06-16", "duration_sec": 1535, "views": 544752, "likes": 9754, "comments": null, "url": "https://www.youtube.com/watch?v=7tnKnqseVCE"}, {"video_id": "hnNHvZOc4X0", "title": "【#博音】EP178 | 台積電指定講師：未來20年，一半企業會倒掉 ft. 李河泉", "publish_date": "2025-06-09", "duration_sec": 4293, "views": 2783758, "likes": 51686, "comments": null, "url": "https://www.youtube.com/watch?v=hnNHvZOc4X0"}, {"video_id": "-4R7h_yaKII", "title": "【#博音】EP177 | 不要再覺得數學沒用了 ft. 賴以威教授", "publish_date": "2025-06-02", "duration_sec": 2724, "views": 387062, "likes": 6269, "comments": null, "url": "https://www.youtube.com/watch?v=-4R7h_yaKII"}, {"video_id": "5YREJOB7BoA", "title": "【#博音】EP176 | 魔鬼代言人：根本不需要跳脫舒適圈 ft. Ian @TheDoDoMen", "publish_date": "2025-05-26", "duration_sec": 2138, "views": 642038, "likes": 10224, "comments": null, "url": "https://www.youtube.com/watch?v=5YREJOB7BoA"}, {"video_id": "XZE_lffqHEs", "title": "【#博音】EP175 | 你的個性其實來自身體？測甲基化居然比 MBTI 還準 ft. 陳君琳醫師", "publish_date": "2025-05-19", "duration_sec": 4136, "views": 506010, "likes": 8834, "comments": null, "url": "https://www.youtube.com/watch?v=XZE_lffqHEs"}, {"video_id": "6DR8Wxta6fY", "title": "【#博音】EP174 | 你的大腦有問題，修復方法在這邊 ft. 謝伯讓教授", "publish_date": "2025-05-12", "duration_sec": 2965, "views": 483061, "likes": 7238, "comments": null, "url": "https://www.youtube.com/watch?v=6DR8Wxta6fY"}, {"video_id": "9zwtCzZLAcY", "title": "【#博音】EP173 | 千萬訂閱頻道的誕生 ft. 奇軒 Tricking", "publish_date": "2025-05-05", "duration_sec": 2380, "views": 85275, "likes": 1158, "comments": null, "url": "https://www.youtube.com/watch?v=9zwtCzZLAcY"}, {"video_id": "whiuZZTfMvo", "title": "【#博音】EP172 | MBTI 不是拿來講給別人聽的 ft. 雪力", "publish_date": "2025-04-28", "duration_sec": 3564, "views": 517434, "likes": 9641, "comments": null, "url": "https://www.youtube.com/watch?v=whiuZZTfMvo"}, {"video_id": "aMssVI2D0qs", "title": "【#博音】EP171 | QA跟德州撲克哪個才是本體？ ft. 龍龍", "publish_date": "2025-04-21", "duration_sec": 3280, "views": 124323, "likes": 2084, "comments": null, "url": "https://www.youtube.com/watch?v=aMssVI2D0qs"}, {"video_id": "Pnh1CQgjC7Q", "title": "【#博音】EP170 | 宇宙有玄學的線索嗎？ ft. 吳柏鋒教授", "publish_date": "2025-04-14", "duration_sec": 2108, "views": 170566, "likes": 3513, "comments": null, "url": "https://www.youtube.com/watch?v=Pnh1CQgjC7Q"}, {"video_id": "Ej2ranajVyg", "title": "【#博音】EP169 | 你的 AI 訓練不好就該試這些方法 ft. 陳緼儂教授", "publish_date": "2025-04-07", "duration_sec": 3439, "views": 198078, "likes": 3257, "comments": null, "url": "https://www.youtube.com/watch?v=Ej2ranajVyg"}, {"video_id": "yM2pXUbgJyk", "title": "【#博音】EP168 | 加密貨幣不就是在割韭菜嗎 ft. 呢喃貓", "publish_date": "2025-03-31", "duration_sec": 2707, "views": 90447, "likes": 1373, "comments": null, "url": "https://www.youtube.com/watch?v=yM2pXUbgJyk"}, {"video_id": "chrkHcLam4E", "title": "【#博音】EP167 | 喜劇唱得比說的好聽 ft. 怡岑 @andrewpatanie", "publish_date": "2025-03-24", "duration_sec": 2562, "views": 233157, "likes": 3247, "comments": null, "url": "https://www.youtube.com/watch?v=chrkHcLam4E"}, {"video_id": "E_Bm6S9kGQM", "title": "【#博音】EP166 | 你減肥失敗是因為沒注意這四件事情 ft. Angela 營養師", "publish_date": "2025-03-17", "duration_sec": 2442, "views": 598072, "likes": 7741, "comments": null, "url": "https://www.youtube.com/watch?v=E_Bm6S9kGQM"}, {"video_id": "AwMnVdzckJ8", "title": "【#博音】EP165 | 美債那麼無聊有誰會買 ft. 辣媽 Shania", "publish_date": "2025-03-10", "duration_sec": 2147, "views": 602259, "likes": 5721, "comments": null, "url": "https://www.youtube.com/watch?v=AwMnVdzckJ8"}, {"video_id": "yu2aGFhZIjI", "title": "【#博音】EP164 | 人類在被AI取代之前文明就會先崩潰 ft. 程世嘉 iKala 執行長", "publish_date": "2025-03-03", "duration_sec": 3389, "views": 257617, "likes": 4363, "comments": null, "url": "https://www.youtube.com/watch?v=yu2aGFhZIjI"}, {"video_id": "8FTJUpucBTE", "title": "【#博音】EP163 | 這段歷史要怎麼「說」？ft. 楊烈", "publish_date": "2025-02-24", "duration_sec": 2069, "views": 267066, "likes": 5990, "comments": null, "url": "https://www.youtube.com/watch?v=8FTJUpucBTE"}, {"video_id": "nCgVmvzxJBM", "title": "【#博音】EP162 | 這個傷我這輩子大概不會好了 ft. 三個字", "publish_date": "2025-02-17", "duration_sec": 3059, "views": 297950, "likes": 4906, "comments": null, "url": "https://www.youtube.com/watch?v=nCgVmvzxJBM"}, {"video_id": "fEyy-mNnWak", "title": "【#博音】EP161 | 有成長渴望的人更可以諮商 ft. 蘇予昕 諮商心理師", "publish_date": "2025-02-10", "duration_sec": 4574, "views": 925464, "likes": 18399, "comments": null, "url": "https://www.youtube.com/watch?v=fEyy-mNnWak"}, {"video_id": "H6S2gM0mIpg", "title": "【#博音】EP160 | 22歲之後必學的三件事 ft. Bryan 大人學", "publish_date": "2025-02-03", "duration_sec": 4307, "views": 1460879, "likes": 36938, "comments": null, "url": "https://www.youtube.com/watch?v=H6S2gM0mIpg"}, {"video_id": "StK2IOrvwWw", "title": "【#博音】EP159 | 戳一戳15歲美術人才的腦袋 ft.@妙妙男爵", "publish_date": "2025-01-27", "duration_sec": 2024, "views": 238608, "likes": 7868, "comments": null, "url": "https://www.youtube.com/watch?v=StK2IOrvwWw"}, {"video_id": "t0TPMh3SBQs", "title": "【#博音】EP158 | 你正在錯過前所未見的性高潮 ft. 紅犀牛 品牌經理 Jessie", "publish_date": "2025-01-20", "duration_sec": 3223, "views": 894695, "likes": 7799, "comments": null, "url": "https://www.youtube.com/watch?v=t0TPMh3SBQs"}, {"video_id": "V8I3da6odWU", "title": "【#博音】EP157 | 機會不是留給準備好的人 ft. Green Father 比杰", "publish_date": "2025-01-13", "duration_sec": 2164, "views": 397473, "likes": 7910, "comments": null, "url": "https://www.youtube.com/watch?v=V8I3da6odWU"}, {"video_id": "IwWsT5S7DtQ", "title": "【#博音】EP155 | 喜劇演員的線下課 ft. 邰智源", "publish_date": "2025-01-06", "duration_sec": 2724, "views": 1344219, "likes": 21745, "comments": null, "url": "https://www.youtube.com/watch?v=IwWsT5S7DtQ"}, {"video_id": "7b3FQJDaSQ8", "title": "【#初識啦阿博】EP4｜小熊 Marti （小朋友齊打交作者）", "publish_date": "2025-01-02", "duration_sec": 1949, "views": 123115, "likes": 3449, "comments": null, "url": "https://www.youtube.com/watch?v=7b3FQJDaSQ8"}];
+var RULES=[
+ ["犯罪與法律",["犯罪","吸毒","性犯罪","法律","律師","遺產","戴伸峰","公審","道德"]],
+ ["醫療與健康",["醫師","醫學","癌症","止痛藥","禿頭","掉髮","ADHD","健保","經前","催眠","肌酸","眼科","耳鼻喉","失智","咖啡","鼻塞","眼睛","減重","減肥","飲食","腸道","猛健樂","性高潮","尺寸","微生物"]],
+ ["心理與成長",["拒絕","壓力","價值","成長","諮商","自殺","EQ","情商","內耗","多巴胺","個性","MBTI","甲基化","大腦","睡眠","心理"]],
+ ["理財與投資",["股市","理財","存3000","股票","區塊鏈","崩盤","投資","美債","加密貨幣","接刀","翻身","錢已經","財富自由"]],
+ ["職涯與工作",["企業","創作者","工作","老闆","裸辭","房仲","談判","資安","密碼","服務業","講師"]],
+ ["親子與教育",["孩子","父母","親子","兒童","書讀","語言","數學","學習","教小孩","美術","學校"]],
+ ["科學與社會",["媒體","歷史","火箭","太空","鳥類","地震","宇宙","AI","人工智慧","難民","社會實驗","薩提爾","情緒","憤怒"]]
+];
+var CATCOLOR={"犯罪與法律":"#7c3aed","醫療與健康":"#0e9f6e","心理與成長":"#e879a6","理財與投資":"#d97706","職涯與工作":"#2563eb","親子與教育":"#0891b2","科學與社會":"#65a30d","綜合與其他":"#8a8378"};
+function classify(t){for(var i=0;i<RULES.length;i++){var kws=RULES[i][1];for(var j=0;j<kws.length;j++)if(t.indexOf(kws[j])>=0)return RULES[i][0];}return "綜合與其他";}
+var DATA=RAW.map(function(r){
+  var ep=(r.title.match(/EP\s?(\d+)/)||[])[1];
+  var guest=(r.title.match(/ft\.\s*(.+)$/)||[])[1]||"";
+  return {id:r.video_id,title:r.title,date:r.publish_date,dur:r.duration_sec,views:r.views,likes:r.likes,
+    comments:(r.comments===""||r.comments==null?null:r.comments),url:r.url,
+    durMin:r.duration_sec/60,likeRate:r.likes/r.views*100,cat:classify(r.title),
+    ep:ep?("EP"+parseInt(ep,10)):"特別篇",guest:guest.replace(/@\S+/g,"").trim().slice(0,30),
+    ym:r.publish_date.slice(0,7)};
+});
+var CATS=Object.keys(CATCOLOR).filter(function(c){return DATA.some(function(d){return d.cat===c;});});
+var state={tab:"eda",cats:{},sortKey:"date",sortDir:-1,histCol:"views",trendMetric:"avgViews"};
+CATS.forEach(function(c){state.cats[c]=true;});
+var $=function(id){return document.getElementById(id);};
+function fmt(n){return Math.round(n).toLocaleString("en-US");}
+function wan(n){return n>=10000?((n/10000).toFixed(n>=1000000?0:1).replace(/\.0$/,"")+"萬"):fmt(n);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function mean(a){return a.reduce(function(s,x){return s+x;},0)/a.length;}
+function median(a){var s=a.slice().sort(function(x,y){return x-y;}),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2;}
+function quantile(a,q){var s=a.slice().sort(function(x,y){return x-y;});var i=(s.length-1)*q,lo=Math.floor(i);return s[lo]+(s[Math.ceil(i)]-s[lo])*(i-lo);}
+function std(a){var m=mean(a);return Math.sqrt(mean(a.map(function(x){return (x-m)*(x-m);})));}
+function corr(xs,ys){var mx=mean(xs),my=mean(ys),num=0,dx=0,dy=0;
+  for(var i=0;i<xs.length;i++){num+=(xs[i]-mx)*(ys[i]-my);dx+=(xs[i]-mx)*(xs[i]-mx);dy+=(ys[i]-my)*(ys[i]-my);}
+  return dx&&dy?num/Math.sqrt(dx*dy):0;}
+
+var dates=DATA.map(function(d){return d.date;}).sort();
+$("totalN").textContent=DATA.length;
+$("rangeTxt").textContent=dates[0]+" ～ "+dates[dates.length-1];
+$("dfrom").value=dates[0];$("dto").value=dates[dates.length-1];
+$("dfrom").min=$("dto").min=dates[0];$("dfrom").max=$("dto").max=dates[dates.length-1];
+var vmax=Math.max.apply(null,DATA.map(function(d){return d.views;}));
+$("vmin").max=Math.floor(vmax/50000)*50000;
+var durLo=Math.floor(Math.min.apply(null,DATA.map(function(d){return d.durMin;})));
+var durHi=Math.ceil(Math.max.apply(null,DATA.map(function(d){return d.durMin;})));
+$("durmin").value=durLo;$("durmax").value=durHi;
+
+function renderCats(){
+  $("cats").innerHTML=CATS.map(function(c){
+    var n=DATA.filter(function(d){return d.cat===c;}).length;
+    return '<button class="chip'+(state.cats[c]?" on":"")+'" data-cat="'+c+'"><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:'+CATCOLOR[c]+';margin-right:6px"></i>'+c+'<span class="n">'+n+'</span></button>';
+  }).join("");
+  Array.prototype.forEach.call($("cats").children,function(b){
+    b.onclick=function(){state.cats[b.dataset.cat]=!state.cats[b.dataset.cat];renderCats();render();};
+  });
+}
+function filtered(){
+  var kw=$("kw").value.trim().toLowerCase(),from=$("dfrom").value,to=$("dto").value,
+      vm=+$("vmin").value,dlo=+$("durmin").value||0,dhi=+$("durmax").value||1e9;
+  return DATA.filter(function(d){
+    return state.cats[d.cat]&&(!kw||d.title.toLowerCase().indexOf(kw)>=0)
+      &&(!from||d.date>=from)&&(!to||d.date<=to)&&d.views>=vm&&d.durMin>=dlo&&d.durMin<=dhi;
+  });
+}
+function kpis(df){
+  var items=[
+    ["影片數",fmt(df.length),"支"],
+    ["總觀看",wan(df.reduce(function(s,d){return s+d.views;},0)),fmt(df.reduce(function(s,d){return s+d.views;},0))+" 次"],
+    ["平均觀看",wan(mean(df.map(function(d){return d.views;}))),fmt(mean(df.map(function(d){return d.views;})))+" 次"],
+    ["觀看中位數",wan(median(df.map(function(d){return d.views;}))),fmt(median(df.map(function(d){return d.views;})))+" 次"],
+    ["平均讚數",fmt(mean(df.map(function(d){return d.likes;}))),"讚"],
+    ["平均片長",mean(df.map(function(d){return d.durMin;})).toFixed(1),"分鐘"]
+  ];
+  $("kpis").innerHTML=items.map(function(i){
+    return '<div class="kpi"><div class="lab">'+i[0]+'</div><div class="val">'+i[1]+'</div><div class="hint">'+i[2]+'</div></div>';
+  }).join("");
+}
+/* ---------- SVG helpers ---------- */
+function axes(w,h,pad,ymax,yfmt){
+  var s="";
+  for(var i=0;i<=4;i++){var y=pad.t+(h-pad.t-pad.b)*i/4,v=ymax*(1-i/4);
+    s+='<line class="gl" x1="'+pad.l+'" y1="'+y+'" x2="'+(w-pad.r)+'" y2="'+y+'"/>'
+      +'<text x="'+(pad.l-7)+'" y="'+(y+4)+'" text-anchor="end">'+yfmt(v)+'</text>';}
+  return s;
+}
+function histSVG(df,col){
+  var vals=df.map(function(d){return d[col];}),lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals);
+  var bins=20,bw=(hi-lo)/bins||1,counts=new Array(bins).fill(0);
+  vals.forEach(function(v){counts[Math.min(bins-1,Math.floor((v-lo)/bw))]++;});
+  var w=860,h=300,pad={l:44,r:14,t:14,b:38},ymax=Math.max.apply(null,counts);
+  var iw=w-pad.l-pad.r,ih=h-pad.t-pad.b,s=axes(w,h,pad,ymax,function(v){return Math.round(v);});
+  counts.forEach(function(c,i){
+    var bh=ih*c/ymax,x=pad.l+iw*i/bins;
+    s+='<rect x="'+(x+1.5)+'" y="'+(pad.t+ih-bh)+'" width="'+(iw/bins-3)+'" height="'+bh+'" rx="3" fill="var(--bar)" opacity="'+(0.45+0.55*c/ymax)+'"><title>'+wan(lo+bw*i)+' ～ '+wan(lo+bw*(i+1))+'：'+c+' 支</title></rect>';
+  });
+  for(var i=0;i<=4;i++){var x=pad.l+iw*i/4;
+    s+='<text x="'+x+'" y="'+(h-14)+'" text-anchor="middle">'+(col==="likeRate"?(lo+(hi-lo)*i/4).toFixed(1)+"%":col==="durMin"?(lo+(hi-lo)*i/4).toFixed(0)+"分":wan(lo+(hi-lo)*i/4))+'</text>';}
+  return '<svg class="chart" viewBox="0 0 '+w+' '+h+'" role="img">'+s+'</svg>';
+}
+function lineSVG(pts,yfmt){
+  var w=860,h=300,pad={l:56,r:16,t:16,b:40},iw=w-pad.l-pad.r,ih=h-pad.t-pad.b;
+  var ymax=Math.max.apply(null,pts.map(function(p){return p.y;}))*1.12;
+  var X=function(i){return pad.l+(pts.length===1?iw/2:iw*i/(pts.length-1));};
+  var Y=function(v){return pad.t+ih*(1-v/ymax);};
+  var s=axes(w,h,pad,ymax,yfmt);
+  s+='<polyline fill="none" stroke="var(--bar)" stroke-width="2.5" points="'+
+     pts.map(function(p,i){return X(i)+","+Y(p.y);}).join(" ")+'"/>';
+  pts.forEach(function(p,i){
+    s+='<circle cx="'+X(i)+'" cy="'+Y(p.y)+'" r="4" fill="var(--panel)" stroke="var(--bar)" stroke-width="2.5"><title>'+p.x+'：'+yfmt(p.y)+'</title></circle>';
+    if(pts.length<=14||i%2===0)s+='<text x="'+X(i)+'" y="'+(h-16)+'" text-anchor="middle">'+p.x.slice(2)+'</text>';
+  });
+  return '<svg class="chart" viewBox="0 0 '+w+' '+h+'" role="img">'+s+'</svg>';
+}
+function scatterSVG(df,xget,yget,xfmt,yfmt,sizeGet){
+  var w=860,h=340,pad={l:58,r:16,t:16,b:42},iw=w-pad.l-pad.r,ih=h-pad.t-pad.b;
+  var xs=df.map(xget),ys=df.map(yget);
+  var xlo=Math.min.apply(null,xs),xhi=Math.max.apply(null,xs),ymax=Math.max.apply(null,ys)*1.08;
+  var X=function(v){return pad.l+iw*(v-xlo)/((xhi-xlo)||1);};
+  var Y=function(v){return pad.t+ih*(1-v/ymax);};
+  var s=axes(w,h,pad,ymax,yfmt);
+  for(var i=0;i<=4;i++){var v=xlo+(xhi-xlo)*i/4;
+    s+='<text x="'+X(v)+'" y="'+(h-16)+'" text-anchor="middle">'+xfmt(v)+'</text>';}
+  df.forEach(function(d){
+    var r=sizeGet?3+sizeGet(d)/9:5;
+    s+='<circle cx="'+X(xget(d))+'" cy="'+Y(yget(d))+'" r="'+r.toFixed(1)+'" fill="'+CATCOLOR[d.cat]+'" fill-opacity="0.72"><title>'+esc(d.title)+'｜'+fmt(d.views)+' 次・'+fmt(d.likes)+' 讚・'+d.date+'</title></circle>';
+  });
+  return '<svg class="chart" viewBox="0 0 '+w+' '+h+'" role="img">'+s+'</svg>';
+}
+function legend(df){
+  var present=CATS.filter(function(c){return df.some(function(d){return d.cat===c;});});
+  return '<div class="legend">'+present.map(function(c){return '<span><i style="background:'+CATCOLOR[c]+'"></i>'+c+'</span>';}).join("")+'</div>';
+}
+function rankList(rows,valGet,valFmt,metaGet){
+  var max=Math.max.apply(null,rows.map(valGet));
+  return '<div class="rank">'+rows.map(function(d,i){
+    return '<div class="rrow"><div class="rno">'+(i+1)+'</div><div>'
+      +'<div class="rtitle"><a href="'+d.url+'" target="_blank" rel="noopener">'+esc(d.title)+'</a></div>'
+      +'<div class="rmeta">'+metaGet(d)+'</div>'
+      +'<div class="rtrack"><div class="rfill" style="width:'+(valGet(d)/max*100).toFixed(1)+'%"></div></div>'
+      +'</div></div>';
+  }).join("")+'</div>';
+}
+/* ---------- tabs ---------- */
+var COLS=[["views","觀看次數"],["likes","讚數"],["durMin","片長（分鐘）"],["likeRate","按讚率 %"]];
+function tabEDA(df){
+  var rows=COLS.concat([["comments","留言數"]]).map(function(c){
+    var vals=df.map(function(d){return d[c[0]];}).filter(function(v){return v!=null;});
+    if(!vals.length)return "<tr><td>"+c[1]+"</td><td class='num' colspan='7'>無資料</td></tr>";
+    var f=c[0]==="likeRate"||c[0]==="durMin"?function(v){return v.toFixed(2);}:fmt;
+    return "<tr><td>"+c[1]+"</td><td class='num'>"+vals.length+"</td><td class='num'>"+f(mean(vals))+"</td><td class='num hide-m'>"+f(std(vals))+"</td><td class='num'>"+f(Math.min.apply(null,vals))+"</td><td class='num hide-m'>"+f(quantile(vals,.25))+"</td><td class='num'>"+f(median(vals))+"</td><td class='num'>"+f(Math.max.apply(null,vals))+"</td></tr>";
+  }).join("");
+  var miss=[["video_id",0],["title",0],["publish_date",0],["duration_sec",0],["views",0],["likes",0],
+            ["comments",DATA.filter(function(d){return d.comments==null;}).length]]
+    .map(function(m){return "<tr><td class='mono'>"+m[0]+"</td><td class='num'>"+m[1]+"</td><td class='num'>"+(m[1]/DATA.length*100).toFixed(0)+"%</td></tr>";}).join("");
+  var col=state.histCol,vals=df.map(function(d){return d[col];});
+  var lab=COLS.filter(function(c){return c[0]===col;})[0][1];
+  return '<section class="panel"><h2>描述性統計</h2><div class="tblwrap"><table>'
+    +'<tr><th>欄位</th><th>筆數</th><th>平均</th><th class="hide-m">標準差</th><th>最小</th><th class="hide-m">Q1</th><th>中位數</th><th>最大</th></tr>'+rows+'</table></div>'
+    +'<h2>缺失值檢查（全體 '+DATA.length+' 支）</h2><div class="tblwrap"><table><tr><th>欄位</th><th>缺失筆數</th><th>缺失比例</th></tr>'+miss+'</table></div>'
+    +'<div class="callout">EDA 發現：comments 僅 1 筆有值（99% 缺失），不適合做留言數分析；views／likes／duration_sec／publish_date 完整無缺失。</div>'
+    +'<h2>數值分布</h2><div class="toolbar"><span class="note" style="margin:0">選擇欄位看直方圖</span>'
+    +'<select class="sortsel" id="histCol">'+COLS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===col?" selected":"")+'>'+c[1]+'</option>';}).join("")+'</select></div>'
+    +histSVG(df,col)
+    +'<p class="note">偏態觀察：'+lab+' 平均 <b>'+(col==="likeRate"?mean(vals).toFixed(2)+"%":fmt(mean(vals)))+'</b>、中位數 <b>'+(col==="likeRate"?median(vals).toFixed(2)+"%":fmt(median(vals)))+'</b>、最大 <b>'+(col==="likeRate"?Math.max.apply(null,vals).toFixed(2)+"%":fmt(Math.max.apply(null,vals)))+'</b>。平均明顯高於中位數時，代表少數爆款拉高整體（右偏分布）。</p></section>';
+}
+function tabTrend(df){
+  var by={};
+  df.forEach(function(d){(by[d.ym]=by[d.ym]||[]).push(d);});
+  var months=Object.keys(by).sort();
+  var agg=months.map(function(m){var g=by[m];return {ym:m,n:g.length,
+    total:g.reduce(function(s,d){return s+d.views;},0),
+    avgViews:mean(g.map(function(d){return d.views;})),
+    avgLikes:mean(g.map(function(d){return d.likes;}))};});
+  var MET=[["n","影片數"],["total","總觀看"],["avgViews","平均觀看"],["avgLikes","平均讚數"]];
+  var m=state.trendMetric;
+  var pts=agg.map(function(a){return {x:a.ym,y:a[m]};});
+  var yfmt=m==="n"?function(v){return Math.round(v);}:wan;
+  var t0=Date.parse(dates[0]);
+  return '<section class="panel"><h2>每月趨勢</h2>'
+    +'<div class="toolbar"><span class="note" style="margin:0">趨勢指標</span><select class="sortsel" id="trendMetric">'
+    +MET.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===m?" selected":"")+'>'+x[1]+'</option>';}).join("")+'</select></div>'
+    +lineSVG(pts,yfmt)
+    +'<div class="tblwrap"><table><tr><th>月份</th><th>影片數</th><th>總觀看</th><th>平均觀看</th><th>平均讚數</th></tr>'
+    +agg.map(function(a){return "<tr><td class='mono'>"+a.ym+"</td><td class='num'>"+a.n+"</td><td class='num'>"+fmt(a.total)+"</td><td class='num'>"+fmt(a.avgViews)+"</td><td class='num'>"+fmt(a.avgLikes)+"</td></tr>";}).join("")
+    +'</table></div>'
+    +'<h2>發布日期 vs 觀看次數</h2><p class="note">越新的影片不一定越高觀看：爆款分布在各時期。顏色為主題分類，滑過（或長按）圓點看標題。</p>'
+    +scatterSVG(df,function(d){return (Date.parse(d.date)-t0)/864e5;},function(d){return d.views;},
+        function(v){var dt=new Date(t0+v*864e5);return dt.getFullYear()+"/"+(dt.getMonth()+1);},wan)
+    +legend(df)+'</section>';
+}
+function tabRank(df){
+  var n=+$("topn").value;
+  var top=df.slice().sort(function(a,b){return b.views-a.views;}).slice(0,n);
+  var topLR=df.slice().sort(function(a,b){return b.likeRate-a.likeRate;}).slice(0,n);
+  var catRows=CATS.filter(function(c){return df.some(function(d){return d.cat===c;});}).map(function(c){
+    var g=df.filter(function(d){return d.cat===c;});
+    return {cat:c,n:g.length,avg:mean(g.map(function(d){return d.views;})),
+      total:g.reduce(function(s,d){return s+d.views;},0),
+      lr:mean(g.map(function(d){return d.likeRate;})),
+      med:median(g.map(function(d){return d.views;}))};
+  }).sort(function(a,b){return b.avg-a.avg;});
+  var maxAvg=Math.max.apply(null,catRows.map(function(r){return r.avg;}));
+  var dedup=catRows.map(function(r){
+    return df.filter(function(d){return d.cat===r.cat;}).sort(function(a,b){return b.views-a.views;})[0];
+  }).sort(function(a,b){return b.views-a.views;});
+  return '<section class="panel"><h2>觀看次數 Top '+n+'</h2>'
+    +rankList(top,function(d){return d.views;},fmt,function(d){return fmt(d.views)+" 次・"+fmt(d.likes)+" 讚・按讚率 "+d.likeRate.toFixed(2)+"%・"+d.date+"・"+d.cat;})
+    +'<h2>按讚率 Top '+n+'（likes ÷ views）</h2><p class="note">點閱與共鳴是兩種不同的成功：按讚率榜和觀看榜並不相同。</p>'
+    +rankList(topLR,function(d){return d.likeRate;},null,function(d){return d.likeRate.toFixed(2)+"%・"+fmt(d.views)+" 次・"+fmt(d.likes)+" 讚・"+d.date+"・"+d.cat;})
+    +'<h2>主題分類比較</h2><div class="tblwrap"><table><tr><th>分類</th><th>影片數</th><th>平均觀看</th><th class="hide-m">中位數觀看</th><th class="hide-m">總觀看</th><th>平均按讚率</th></tr>'
+    +catRows.map(function(r){return "<tr><td><i style='display:inline-block;width:9px;height:9px;border-radius:3px;background:"+CATCOLOR[r.cat]+";margin-right:6px'></i>"+r.cat+"</td><td class='num'>"+r.n+"</td><td class='num'>"+fmt(r.avg)+"</td><td class='num hide-m'>"+fmt(r.med)+"</td><td class='num hide-m'>"+fmt(r.total)+"</td><td class='num'>"+r.lr.toFixed(2)+"%</td></tr>";}).join("")
+    +'</table></div>'
+    +'<div class="rank">'+catRows.map(function(r){
+        return '<div class="rrow"><div class="rno" style="font-size:12px;padding-top:4px">'+r.n+'支</div><div>'
+        +'<div class="rtitle">'+r.cat+'<span class="rmeta" style="margin-left:8px">平均 '+wan(r.avg)+' 次</span></div>'
+        +'<div class="rtrack"><div class="rfill" style="width:'+(r.avg/maxAvg*100).toFixed(1)+'%;background:'+CATCOLOR[r.cat]+'"></div></div></div></div>';
+      }).join("")+'</div>'
+    +'<h2>主題去重複排行榜</h2><p class="note">每個分類只留觀看最高的一支，避免同主題洗版。</p>'
+    +rankList(dedup,function(d){return d.views;},fmt,function(d){return d.cat+"・"+fmt(d.views)+" 次・"+fmt(d.likes)+" 讚・"+d.date;})
+    +'</section>';
+}
+function tabCorr(df){
+  var cols=[["views","觀看"],["likes","讚數"],["durMin","片長"],["likeRate","按讚率"]];
+  var head='<tr><th></th>'+cols.map(function(c){return "<th>"+c[1]+"</th>";}).join("")+"</tr>";
+  var body=cols.map(function(r){
+    return "<tr><td>"+r[1]+"</td>"+cols.map(function(c){
+      var v=corr(df.map(function(d){return d[r[0]];}),df.map(function(d){return d[c[0]];}));
+      var a=Math.min(1,Math.abs(v));
+      var bg=v>=0?"rgba(217,45,32,"+(a*0.75).toFixed(2)+")":"rgba(37,99,235,"+(a*0.75).toFixed(2)+")";
+      var fg=a>0.55?"#fff":"inherit";
+      return '<td style="background:'+bg+';color:'+fg+'">'+v.toFixed(2)+'</td>';
+    }).join("")+"</tr>";
+  }).join("");
+  var vl=corr(df.map(function(d){return d.views;}),df.map(function(d){return d.likes;}));
+  var vd=corr(df.map(function(d){return d.views;}),df.map(function(d){return d.dur;}));
+  return '<section class="panel"><h2>相關性矩陣（Pearson）</h2>'
+    +'<div class="tblwrap"><table class="heat">'+head+body+'</table></div>'
+    +'<p class="note">重點：views 與 likes 相關係數 <b>'+vl.toFixed(2)+'</b>（強正相關）；views 與片長相關 <b>'+vd.toFixed(2)+'</b>（弱至中等正相關，長片略占優勢，但不是爆款主因）。</p>'
+    +'<h2>觀看 vs 讚數</h2><p class="note">氣泡大小 = 片長（分鐘），顏色 = 主題分類。</p>'
+    +scatterSVG(df,function(d){return d.views;},function(d){return d.likes;},wan,wan,function(d){return d.durMin;})
+    +legend(df)+'</section>';
+}
+function tabData(df){
+  var rows=df.slice().sort(function(a,b){
+    var x=a[state.sortKey],y=b[state.sortKey];
+    return (typeof x==="string"?x.localeCompare(y):x-y)*state.sortDir;
+  });
+  var SORTS=[["date","發布日期"],["views","觀看次數"],["likes","讚數"],["likeRate","按讚率"],["durMin","片長"]];
+  return '<section class="panel"><div class="toolbar"><h2 style="margin:0">完整資料表（'+rows.length+' 支）</h2>'
+    +'<span><select class="sortsel" id="sortSel">'+SORTS.map(function(s){return '<option value="'+s[0]+'"'+(s[0]===state.sortKey?" selected":"")+'>依'+s[1]+'排序</option>';}).join("")+'</select> '
+    +'<button class="btn" id="dl">下載 CSV</button></span></div>'
+    +'<div class="tblwrap"><table><tr><th>集數／標題</th><th class="hide-m">分類</th><th>日期</th><th>片長</th><th>觀看</th><th>讚數</th><th class="hide-m">按讚率</th></tr>'
+    +rows.map(function(d){
+      return "<tr><td><span class='mono' style='color:var(--muted);font-size:12px'>"+d.ep+"</span> <a href='"+d.url+"' target='_blank' rel='noopener'>"+esc(d.title)+"</a></td>"
+      +"<td class='hide-m' style='text-align:left;white-space:nowrap'>"+d.cat+"</td>"
+      +"<td class='num'>"+d.date+"</td><td class='num'>"+d.durMin.toFixed(1)+"分</td>"
+      +"<td class='num'>"+fmt(d.views)+"</td><td class='num'>"+fmt(d.likes)+"</td>"
+      +"<td class='num hide-m'>"+d.likeRate.toFixed(2)+"%</td></tr>";
+    }).join("")+'</table></div></section>';
+}
+function insight(df){
+  var best=df.slice().sort(function(a,b){return b.views-a.views;})[0];
+  var byCat={};df.forEach(function(d){(byCat[d.cat]=byCat[d.cat]||[]).push(d.views);});
+  var bestCat=Object.keys(byCat).sort(function(a,b){return mean(byCat[b])-mean(byCat[a]);})[0];
+  var vl=corr(df.map(function(d){return d.views;}),df.map(function(d){return d.likes;}));
+  $("insight").innerHTML="依目前篩選：觀看最高的是「"+esc(best.title)+"」（<b>"+fmt(best.views)+"</b> 次，"+best.date+"）；"
+    +"平均觀看最高的分類是「<b>"+bestCat+"</b>」（平均 "+wan(mean(byCat[bestCat]))+" 次，"+byCat[bestCat].length+" 支）；"
+    +"views–likes 相關 <b>"+vl.toFixed(2)+"</b>，爆款通常同時帶來高讚數，但按讚率榜與觀看榜並不相同——點閱與共鳴是兩種不同的成功。";
+}
+function render(){
+  var df=filtered();
+  $("fcount").textContent=df.length;
+  $("vminVal").textContent="≥ "+wan(+$("vmin").value)+" 次";
+  if(!df.length){
+    $("kpis").innerHTML="";$("insight").innerHTML="";
+    $("main").innerHTML='<section class="panel empty">篩選後沒有資料，請放寬篩選條件。</section>';
+    return;
+  }
+  kpis(df);
+  $("main").innerHTML={eda:tabEDA,trend:tabTrend,rank:tabRank,corr:tabCorr,data:tabData}[state.tab](df);
+  insight(df);
+  var hc=$("histCol");if(hc)hc.onchange=function(){state.histCol=hc.value;render();};
+  var tm=$("trendMetric");if(tm)tm.onchange=function(){state.trendMetric=tm.value;render();};
+  var ss=$("sortSel");if(ss)ss.onchange=function(){
+    if(state.sortKey===ss.value)state.sortDir*=-1;else{state.sortKey=ss.value;state.sortDir=-1;}
+    render();};
+  var dl=$("dl");if(dl)dl.onclick=function(){downloadCSV(df);};
+}
+function downloadCSV(df){
+  var head="video_id,episode,title,category,guest,publish_date,duration_sec,duration_min,views,likes,like_rate_pct,comments,url";
+  var q=function(s){return '"'+String(s).replace(/"/g,'""')+'"';};
+  var lines=df.map(function(d){
+    return [d.id,d.ep,q(d.title),d.cat,q(d.guest),d.date,d.dur,d.durMin.toFixed(2),d.views,d.likes,
+      d.likeRate.toFixed(3),d.comments==null?"":d.comments,d.url].join(",");
+  });
+  var blob=new Blob(["\ufeff"+head+"\n"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="boyin_filtered.csv";a.click();URL.revokeObjectURL(a.href);
+}
+["kw","dfrom","dto","vmin","durmin","durmax","topn"].forEach(function(id){
+  $(id).addEventListener("input",render);$(id).addEventListener("change",render);
+});
+$("reset").onclick=function(){
+  $("kw").value="";$("dfrom").value=dates[0];$("dto").value=dates[dates.length-1];
+  $("vmin").value=0;$("durmin").value=durLo;$("durmax").value=durHi;$("topn").value="10";
+  CATS.forEach(function(c){state.cats[c]=true;});renderCats();render();
+};
+Array.prototype.forEach.call($("tabs").children,function(b){
+  b.onclick=function(){
+    state.tab=b.dataset.tab;
+    Array.prototype.forEach.call($("tabs").children,function(x){x.classList.toggle("on",x===b);});
+    render();
+  };
+});
+renderCats();render();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

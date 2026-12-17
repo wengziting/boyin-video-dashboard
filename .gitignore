@@ -1,0 +1,4 @@
+# PNG 圖示由 scripts/make_icons.py 產生（部署時 GitHub Actions 會跑），不進版控
+icons/*.png
+dist/
+__pycache__/
