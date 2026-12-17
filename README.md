@@ -1,5 +1,7 @@
 # 博音影片數據儀表板（PWA）
 
+[![Deploy PWA to GitHub Pages](https://github.com/wengziting/boyin-video-dashboard/actions/workflows/pages.yml/badge.svg)](https://github.com/wengziting/boyin-video-dashboard/actions/workflows/pages.yml)
+
 博音（Brian Tseng）YouTube 長影片的探索式數據分析儀表板，打包成可安裝、可離線使用的 PWA，並以 GitHub 做版本管理。
 
 - **固定連結（GitHub Pages）**：https://wengziting.github.io/boyin-video-dashboard/
